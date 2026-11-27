@@ -36,7 +36,24 @@ body{background:#fff!important;padding:0}
 <p id='counter' style='text-align:center;font-weight:600;color:#444'>Carregando sorteio...</p>
 
 <div class='grid'>
-<select id='name' class='field'></select>
+<select id='name' class='field'>
+  <option value="" disabled selected>Selecione seu nome...</option>
+  <option value="Arthur">Arthur</option>
+  <option value="Fábio">Fábio</option>
+  <option value="Fernanda">Fernanda</option>
+  <option value="Isterlaine">Isterlaine</option>
+  <option value="Jamile">Jamile</option>
+  <option value="Kelly">Kelly</option>
+  <option value="Lorena">Lorena</option>
+  <option value="Lorran">Lorran</option>
+  <option value="Lucas">Lucas</option>
+  <option value="Mikayo">Mikayo</option>
+  <option value="Patrícia">Patrícia</option>
+  <option value="Pedro">Pedro</option>
+  <option value="Sônia">Sônia</option>
+  <option value="Thifany">Thifany</option>
+  <option value="Vinícius">Vinícius</option>
+</select>
 <input id='code' class='field' type='password' placeholder='Código individual' autocomplete='off'>
 <button id='openBtn'>🎁 ABRIR ENVELOPE</button>
 </div>
@@ -60,13 +77,8 @@ body{background:#fff!important;padding:0}
 const SUPABASE_URL = "https://hbfhjifpkpnvaalknkog.supabase.co";
 const SUPABASE_ANON_KEY = "sb_publishable_9BfwYci1TDveP-pe8-Hqtw_xaNsJUMC";
 
-const supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
-
-const DEFAULT_USERS = [
-  'Arthur','Fábio','Fernanda','Isterlaine','Jamile','Kelly',
-  'Lorena','Lorran','Lucas','Mikayo','Patrícia','Pedro',
-  'Sônia','Thifany','Vinícius'
-];
+// Usamos dbClient para evitar conflito com 'var supabase' da CDN
+const dbClient = window.supabase ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY) : null;
 
 const sel = document.getElementById('name');
 const counterEl = document.getElementById('counter');
@@ -75,33 +87,35 @@ const codeInput = document.getElementById('code');
 const anim = document.getElementById('anim');
 const ticket = document.getElementById('ticket');
 
-function preencherNomes(lista) {
-  sel.innerHTML = '';
-  lista.forEach(n => sel.add(new Option(n, n)));
-}
-preencherNomes(DEFAULT_USERS);
-
 async function atualizarStatus() {
+  if (!dbClient) return;
   try {
-    const { data, error } = await supabase.rpc('obter_status_sorteio');
+    const { data, error } = await dbClient.rpc('obter_status_sorteio');
     if (error) throw error;
     if (data) {
       counterEl.textContent = `Visualizações: ${data.visualizados}/${data.total}`;
     }
   } catch (err) {
     console.error("Erro ao obter status:", err);
-    counterEl.textContent = "Visualizações sincronizadas via Supabase";
+    counterEl.textContent = "Visualizações: 0/15";
   }
 }
 
 async function carregarParticipantesDoBanco() {
+  if (!dbClient) return;
   try {
-    const { data, error } = await supabase.rpc('listar_nomes_participantes');
+    const { data, error } = await dbClient.rpc('listar_nomes_participantes');
     if (!error && Array.isArray(data) && data.length > 0) {
-      preencherNomes(data.map(d => d.nome));
+      const atual = sel.value;
+      sel.innerHTML = '<option value="" disabled ' + (!atual ? 'selected' : '') + '>Selecione seu nome...</option>';
+      data.forEach(d => {
+        const opt = new Option(d.nome, d.nome);
+        if (d.nome === atual) opt.selected = true;
+        sel.add(opt);
+      });
     }
   } catch (e) {
-    console.warn("Usando lista padrão de participantes:", e);
+    console.warn("Usando lista estática de participantes:", e);
   }
 }
 
@@ -110,9 +124,20 @@ openBtn.addEventListener('click', async () => {
   const nome = sel.value;
   const codigo = codeInput.value.trim();
 
+  if (!nome) {
+    alert('Por favor, selecione seu nome na lista.');
+    sel.focus();
+    return;
+  }
+
   if (!codigo) {
     alert('Por favor, informe seu código individual.');
     codeInput.focus();
+    return;
+  }
+
+  if (!dbClient) {
+    alert('Erro ao carregar conexão com o banco. Recarregue a página.');
     return;
   }
 
@@ -120,7 +145,7 @@ openBtn.addEventListener('click', async () => {
   openBtn.textContent = 'Verificando...';
 
   try {
-    const { data, error } = await supabase.rpc('abrir_envelope', {
+    const { data, error } = await dbClient.rpc('abrir_envelope', {
       p_nome: nome,
       p_codigo: codigo
     });
@@ -136,7 +161,7 @@ openBtn.addEventListener('click', async () => {
 
     const amigoSorteado = data.amigo_secreto;
     let i = 0;
-    const allOptions = Array.from(sel.options).map(o => o.value);
+    const allOptions = Array.from(sel.options).filter(o => o.value).map(o => o.value);
 
     // Efeito de animação embaralhando nomes
     const t = setInterval(() => {
@@ -178,6 +203,7 @@ document.getElementById('adminLink').addEventListener('click', () => {
 
 // Reset / Novo Sorteio
 document.getElementById('resetBtn').addEventListener('click', async () => {
+  if (!dbClient) return;
   const u = prompt('Usuário de Administrador:');
   if (!u) return;
   const p = prompt('Senha de Administrador:');
@@ -188,7 +214,7 @@ document.getElementById('resetBtn').addEventListener('click', async () => {
   }
 
   try {
-    const { data, error } = await supabase.rpc('admin_gerar_sorteio', {
+    const { data, error } = await dbClient.rpc('admin_gerar_sorteio', {
       p_usuario: u,
       p_senha: p
     });
@@ -210,13 +236,14 @@ document.getElementById('resetBtn').addEventListener('click', async () => {
 
 // Ver status de quem já abriu
 document.getElementById('viewStatusBtn').addEventListener('click', async () => {
+  if (!dbClient) return;
   const u = prompt('Usuário de Administrador:');
   if (!u) return;
   const p = prompt('Senha de Administrador:');
   if (!p) return;
 
   try {
-    const { data, error } = await supabase.rpc('admin_listar_status', {
+    const { data, error } = await dbClient.rpc('admin_listar_status', {
       p_usuario: u,
       p_senha: p
     });
