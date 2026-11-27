@@ -3,17 +3,24 @@
 <head>
 <meta charset='UTF-8'>
 <meta name='viewport' content='width=device-width,initial-scale=1'>
-<title>Edifique Uns aos Outros V6 Corrigido</title>
+<title>Edifique Uns aos Outros</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
-body{margin:0;font-family:Segoe UI,Arial,sans-serif;background:linear-gradient(135deg,#6a11cb,#2575fc);padding:20px}
+body{margin:0;font-family:Segoe UI,Arial,sans-serif;background:linear-gradient(135deg,#6a11cb,#2575fc);padding:20px;min-height:100vh;box-sizing:border-box}
 .box{max-width:900px;margin:auto;background:#fff;border-radius:24px;padding:30px;box-shadow:0 15px 40px rgba(0,0,0,.25)}
-h1{text-align:center;color:#6a11cb}.verse{text-align:center;color:#666;font-style:italic}
-.grid{display:grid;gap:12px}.field,button{padding:14px;border-radius:10px;font-size:16px}
-.field{border:1px solid #ccc}button{border:none;background:#27ae60;color:#fff;font-weight:700;cursor:pointer}
-.admin{background:#d63031}#ticket{display:none;margin-top:20px;background:#fffdf4;border:3px dashed #d5b56c;border-radius:18px;padding:24px}
-#anim{height:45px;text-align:center;font-size:30px;font-weight:bold;color:#2575fc}.nome{font-size:42px;font-weight:bold;text-align:center;color:#7b1fa2}
-#adminPanel{display:none}.link{text-align:center;color:#888;margin-top:15px;cursor:pointer}
-.printBtn{background:#0984e3;margin-top:15px}
+h1{text-align:center;color:#6a11cb;margin-top:0}.verse{text-align:center;color:#666;font-style:italic}
+.grid{display:grid;gap:12px;margin-top:15px}.field,button{padding:14px;border-radius:10px;font-size:16px;box-sizing:border-box}
+.field{border:1px solid #ccc;width:100%}button{border:none;background:#27ae60;color:#fff;font-weight:700;cursor:pointer;transition:background .2s}
+button:hover{background:#219150}button:disabled{background:#a5d6a7;cursor:not-allowed}
+.admin{background:#d63031;margin-top:10px}.admin:hover{background:#b71c1c}
+#ticket{display:none;margin-top:20px;background:#fffdf4;border:3px dashed #d5b56c;border-radius:18px;padding:24px}
+#anim{height:45px;text-align:center;font-size:30px;font-weight:bold;color:#2575fc;line-height:45px;margin-top:10px}
+.nome{font-size:42px;font-weight:bold;text-align:center;color:#7b1fa2;margin:15px 0}
+#adminPanel{display:none;margin-top:15px;padding-top:15px;border-top:1px solid #eee;text-align:center}
+.link{text-align:center;color:#888;margin-top:15px;cursor:pointer;font-size:14px}
+.link:hover{text-decoration:underline;color:#555}
+.printBtn{background:#0984e3;margin-top:15px;width:100%}
+.printBtn:hover{background:#0767b3}
 @media print{
 body{background:#fff!important;padding:0}
 .box{box-shadow:none;padding:0}
@@ -25,35 +32,212 @@ body{background:#fff!important;padding:0}
 <div class='box'>
 <h1>❤️ EDIFIQUE UNS AOS OUTROS</h1>
 <div class='verse'>"Acima de tudo, tenham intenso amor uns pelos outros."<br>1 Pedro 4:8a</div>
-<p id='counter' style='text-align:center'></p>
+
+<p id='counter' style='text-align:center;font-weight:600;color:#444'>Carregando sorteio...</p>
+
 <div class='grid'>
 <select id='name' class='field'></select>
-<input id='code' class='field' type='password' placeholder='Código individual'>
+<input id='code' class='field' type='password' placeholder='Código individual' autocomplete='off'>
 <button id='openBtn'>🎁 ABRIR ENVELOPE</button>
 </div>
+
 <div id='anim'></div>
 <div id='ticket'></div>
+
 <div class='link' id='adminLink'>⚙ Administração</div>
-<div id='adminPanel'><button class='admin' id='resetBtn'>Resetar Sorteio</button></div>
+<div id='adminPanel'>
+  <p style='color:#666;font-size:14px;font-weight:bold;margin:0 0 10px 0'>Painel do Organizador</p>
+  <button class='admin' id='resetBtn'>🔄 Resetar e Embaralhar Sorteio</button>
+  <button style='background:#636e72;margin-top:8px' id='viewStatusBtn'>📋 Ver Quem Já Abriu</button>
+  <div id='adminOutput' style='margin-top:12px;font-size:14px;text-align:left;display:none;background:#f9f9f9;padding:12px;border-radius:8px;border:1px solid #e0e0e0'></div>
 </div>
+</div>
+
 <script>
-const USERS={'Isterlaine':'1001','Lorran':'1002','Sônia':'1003','Fábio':'1004','Patrícia':'1005','Vinícius':'1006','Thifany':'1007','Arthur':'1008','Fernanda':'1009','Pedro':'1010','Lucas':'1011','Jamile':'1012','Kelly':'1013','Lorena':'1014','Mikayo':'1015'};
-const KMAP='edifique_v6_map',KVIEW='edifique_v6_view';
-const names=Object.keys(USERS);
-const sel=document.getElementById('name');
-names.forEach(n=>sel.add(new Option(n,n)));
-function embaralhar(a){return [...a].sort(()=>Math.random()-0.5)}
-function criarMapa(){let d;do{d=embaralhar(names)}while(names.some((n,i)=>n===d[i]));let m={};names.forEach((n,i)=>m[n]=d[i]);return m;}
-function obterMapa(){let m=localStorage.getItem(KMAP);if(!m){m=criarMapa();localStorage.setItem(KMAP,JSON.stringify(m));return m;}return JSON.parse(m);}
-function atualizar(){const v=JSON.parse(localStorage.getItem(KVIEW)||'{}');document.getElementById('counter').textContent=`Visualizações: ${Object.keys(v).length}/${names.length}`;}
-atualizar();
-document.getElementById('openBtn').addEventListener('click',()=>{
-if(USERS[sel.value]!==document.getElementById('code').value.trim()){alert('Código inválido');return;}
-const resultado=obterMapa()[sel.value];let i=0;
-const anim=document.getElementById('anim');const ticket=document.getElementById('ticket');
-const t=setInterval(()=>{anim.textContent=names[Math.floor(Math.random()*names.length)];if(++i>30){clearInterval(t);anim.textContent='';ticket.innerHTML=`<div style="text-align:center"><h2>❤️ EDIFIQUE UNS AOS OUTROS</h2><p>\"Acima de tudo, tenham intenso amor uns pelos outros.\"<br><b>1 Pedro 4:8a</b></p></div><hr><p><b>Objetivo:</b> Elogiar esse(a) pioneiro(a)</p><div class='nome'>${resultado}</div><p>✅ Escolha uma qualidade que descreva essa pessoa.</p><p>✅ Leve um presente simples para presentear esse(a) pioneiro(a).</p><button class='printBtn' onclick='window.print()'>🖨️ Imprimir / Salvar PDF</button>`;ticket.style.display='block';let v=JSON.parse(localStorage.getItem(KVIEW)||'{}');v[sel.value]=true;localStorage.setItem(KVIEW,JSON.stringify(v));atualizar();}},90);
+// ==========================================
+// CONFIGURAÇÃO DO SUPABASE
+// ==========================================
+const SUPABASE_URL = "https://hbfhjifpkpnvaalknkog.supabase.co";
+const SUPABASE_ANON_KEY = "sb_publishable_9BfwYci1TDveP-pe8-Hqtw_xaNsJUMC";
+
+const supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+const DEFAULT_USERS = [
+  'Arthur','Fábio','Fernanda','Isterlaine','Jamile','Kelly',
+  'Lorena','Lorran','Lucas','Mikayo','Patrícia','Pedro',
+  'Sônia','Thifany','Vinícius'
+];
+
+const sel = document.getElementById('name');
+const counterEl = document.getElementById('counter');
+const openBtn = document.getElementById('openBtn');
+const codeInput = document.getElementById('code');
+const anim = document.getElementById('anim');
+const ticket = document.getElementById('ticket');
+
+function preencherNomes(lista) {
+  sel.innerHTML = '';
+  lista.forEach(n => sel.add(new Option(n, n)));
+}
+preencherNomes(DEFAULT_USERS);
+
+async function atualizarStatus() {
+  try {
+    const { data, error } = await supabase.rpc('obter_status_sorteio');
+    if (error) throw error;
+    if (data) {
+      counterEl.textContent = `Visualizações: ${data.visualizados}/${data.total}`;
+    }
+  } catch (err) {
+    console.error("Erro ao obter status:", err);
+    counterEl.textContent = "Visualizações sincronizadas via Supabase";
+  }
+}
+
+async function carregarParticipantesDoBanco() {
+  try {
+    const { data, error } = await supabase.rpc('listar_nomes_participantes');
+    if (!error && Array.isArray(data) && data.length > 0) {
+      preencherNomes(data.map(d => d.nome));
+    }
+  } catch (e) {
+    console.warn("Usando lista padrão de participantes:", e);
+  }
+}
+
+// Abertura do Envelope
+openBtn.addEventListener('click', async () => {
+  const nome = sel.value;
+  const codigo = codeInput.value.trim();
+
+  if (!codigo) {
+    alert('Por favor, informe seu código individual.');
+    codeInput.focus();
+    return;
+  }
+
+  openBtn.disabled = true;
+  openBtn.textContent = 'Verificando...';
+
+  try {
+    const { data, error } = await supabase.rpc('abrir_envelope', {
+      p_nome: nome,
+      p_codigo: codigo
+    });
+
+    if (error) throw error;
+
+    if (!data.success) {
+      alert(data.error || 'Código incorreto');
+      openBtn.disabled = false;
+      openBtn.textContent = '🎁 ABRIR ENVELOPE';
+      return;
+    }
+
+    const amigoSorteado = data.amigo_secreto;
+    let i = 0;
+    const allOptions = Array.from(sel.options).map(o => o.value);
+
+    // Efeito de animação embaralhando nomes
+    const t = setInterval(() => {
+      anim.textContent = allOptions[Math.floor(Math.random() * allOptions.length)];
+      if (++i > 30) {
+        clearInterval(t);
+        anim.textContent = '';
+        ticket.innerHTML = `
+          <div style="text-align:center">
+            <h2>❤️ EDIFIQUE UNS AOS OUTROS</h2>
+            <p>"Acima de tudo, tenham intenso amor uns pelos outros."<br><b>1 Pedro 4:8a</b></p>
+          </div>
+          <hr style="border:none;border-top:1px dashed #d5b56c;margin:15px 0">
+          <p><b>Pioneiro(a) sorteado(a):</b></p>
+          <div class='nome'>${amigoSorteado}</div>
+          <p>✅ Escolha uma qualidade que descreva essa pessoa.</p>
+          <p>✅ Leve um presente simples para edificar esse(a) pioneiro(a).</p>
+          <button class='printBtn' onclick='window.print()'>🖨️ Imprimir / Salvar PDF</button>
+        `;
+        ticket.style.display = 'block';
+        openBtn.textContent = '✅ Envelope Aberto';
+        atualizarStatus();
+      }
+    }, 90);
+
+  } catch (err) {
+    console.error("Erro ao abrir envelope:", err);
+    alert('Falha na comunicação com o banco de dados. Tente novamente.');
+    openBtn.disabled = false;
+    openBtn.textContent = '🎁 ABRIR ENVELOPE';
+  }
 });
-document.getElementById('adminLink').addEventListener('click',()=>document.getElementById('adminPanel').style.display='block');
-document.getElementById('resetBtn').addEventListener('click',()=>{if(prompt('Usuário')==='organizador'&&prompt('Senha')==='Edifique2026'){localStorage.removeItem(KMAP);localStorage.removeItem(KVIEW);alert('Sorteio reiniciado');location.reload();}else{alert('Credenciais inválidas');}});
+
+// Painel Administrativo
+document.getElementById('adminLink').addEventListener('click', () => {
+  const p = document.getElementById('adminPanel');
+  p.style.display = p.style.display === 'block' ? 'none' : 'block';
+});
+
+// Reset / Novo Sorteio
+document.getElementById('resetBtn').addEventListener('click', async () => {
+  const u = prompt('Usuário de Administrador:');
+  if (!u) return;
+  const p = prompt('Senha de Administrador:');
+  if (!p) return;
+
+  if (!confirm('Tem certeza que deseja RESETAR todo o sorteio? Isso embaralhará novamente os nomes para todos.')) {
+    return;
+  }
+
+  try {
+    const { data, error } = await supabase.rpc('admin_gerar_sorteio', {
+      p_usuario: u,
+      p_senha: p
+    });
+    if (error) throw error;
+    if (!data.success) {
+      alert(data.error || 'Credenciais inválidas.');
+    } else {
+      alert(data.message || 'Sorteio reiniciado com sucesso!');
+      ticket.style.display = 'none';
+      openBtn.disabled = false;
+      openBtn.textContent = '🎁 ABRIR ENVELOPE';
+      codeInput.value = '';
+      atualizarStatus();
+    }
+  } catch (e) {
+    alert('Erro ao executar operação: ' + e.message);
+  }
+});
+
+// Ver status de quem já abriu
+document.getElementById('viewStatusBtn').addEventListener('click', async () => {
+  const u = prompt('Usuário de Administrador:');
+  if (!u) return;
+  const p = prompt('Senha de Administrador:');
+  if (!p) return;
+
+  try {
+    const { data, error } = await supabase.rpc('admin_listar_status', {
+      p_usuario: u,
+      p_senha: p
+    });
+    if (error) throw error;
+    if (!data.success) {
+      alert(data.error || 'Credenciais inválidas.');
+      return;
+    }
+    const out = document.getElementById('adminOutput');
+    out.style.display = 'block';
+    out.innerHTML = '<b>Status dos Participantes:</b><br>' + 
+      data.participantes.map(p => 
+        `• <b>${p.nome}</b>: ${p.visualizou ? '✅ Já visualizou (' + new Date(p.visualizado_em).toLocaleTimeString('pt-BR') + ')' : '⏳ Pendente'}`
+      ).join('<br>');
+  } catch (e) {
+    alert('Erro ao buscar status: ' + e.message);
+  }
+});
+
+// Inicialização
+carregarParticipantesDoBanco();
+atualizarStatus();
 </script>
 </body></html>
