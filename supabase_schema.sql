@@ -15,7 +15,6 @@ CREATE TABLE IF NOT EXISTS public.sorteio_participantes (
 );
 
 -- 2. Habilitação de RLS (Row Level Security)
--- Segurança: impede que participantes abram o DevTools/Network para ver o sorteio dos outros
 ALTER TABLE public.sorteio_participantes ENABLE ROW LEVEL SECURITY;
 
 -- 3. Inserção inicial dos participantes e códigos individuais
@@ -101,7 +100,6 @@ BEGIN
     RETURN json_build_object('success', false, 'error', 'O sorteio ainda não foi gerado pelo organizador.');
   END IF;
 
-  -- Registra a visualização
   UPDATE public.sorteio_participantes
   SET visualizou = true,
       visualizado_em = coalesce(visualizado_em, now())
@@ -142,7 +140,6 @@ BEGIN
     RETURN json_build_object('success', false, 'error', 'Número insuficiente de participantes.');
   END IF;
 
-  -- Algoritmo de desarranjo garantido (ninguém tira a si mesmo)
   LOOP
     v_tentativas := v_tentativas + 1;
     IF v_tentativas > 1000 THEN
@@ -164,7 +161,6 @@ BEGIN
     END IF;
   END LOOP;
 
-  -- Grava o sorteio gerado e reseta as visualizações
   FOR i IN 1..v_n LOOP
     UPDATE public.sorteio_participantes
     SET amigo_secreto = v_embaralhado[i],
@@ -182,7 +178,7 @@ $$;
 
 GRANT EXECUTE ON FUNCTION public.admin_gerar_sorteio(text, text) TO anon, authenticated, service_role;
 
--- 8. Função administrativa para listar status detalhado
+-- 8. Função administrativa para listar status de visualização
 CREATE OR REPLACE FUNCTION public.admin_listar_status(p_usuario text, p_senha text)
 RETURNS json
 LANGUAGE plpgsql
@@ -210,5 +206,47 @@ $$;
 
 GRANT EXECUTE ON FUNCTION public.admin_listar_status(text, text) TO anon, authenticated, service_role;
 
--- 9. Gera o primeiro sorteio automaticamente
-SELECT public.admin_gerar_sorteio('organizador', 'Edifique2026');
+-- 9. Função administrativa para AUDITAR E VALIDAR O SORTEIO (NÃO ALTERA NENHUM DADO)
+CREATE OR REPLACE FUNCTION public.admin_auditar_sorteio(p_usuario text, p_senha text)
+RETURNS json
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_total int;
+  v_unicos int;
+  v_proprios int;
+  v_valido boolean;
+  v_pares json;
+BEGIN
+  IF p_usuario <> 'organizador' OR p_senha <> 'Edifique2026' THEN
+    RETURN json_build_object('success', false, 'error', 'Credenciais administrativas inválidas.');
+  END IF;
+
+  SELECT count(*), count(DISTINCT amigo_secreto), count(CASE WHEN nome = amigo_secreto THEN 1 END)
+  INTO v_total, v_unicos, v_proprios
+  FROM public.sorteio_participantes;
+
+  v_valido := (v_total = 15 AND v_unicos = 15 AND v_proprios = 0);
+
+  SELECT json_agg(json_build_object(
+    'de', nome,
+    'para', amigo_secreto,
+    'visualizou', visualizou
+  ) ORDER BY nome)
+  INTO v_pares
+  FROM public.sorteio_participantes;
+
+  RETURN json_build_object(
+    'success', true,
+    'valido', v_valido,
+    'total', v_total,
+    'unicos', v_unicos,
+    'proprios', v_proprios,
+    'pares', v_pares
+  );
+END;
+$$;
+
+GRANT EXECUTE ON FUNCTION public.admin_auditar_sorteio(text, text) TO anon, authenticated, service_role;

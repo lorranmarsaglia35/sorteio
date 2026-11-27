@@ -64,8 +64,9 @@ body{background:#fff!important;padding:0}
 <div class='link' id='adminLink'>⚙ Administração</div>
 <div id='adminPanel'>
   <p style='color:#666;font-size:14px;font-weight:bold;margin:0 0 10px 0'>Painel do Organizador</p>
-  <button class='admin' id='resetBtn'>🔄 Resetar e Embaralhar Sorteio</button>
+  <button style='background:#0984e3;margin-top:4px' id='auditBtn'>🔍 Auditar Sorteio (Validar Repetições)</button>
   <button style='background:#636e72;margin-top:8px' id='viewStatusBtn'>📋 Ver Quem Já Abriu</button>
+  <button class='admin' id='resetBtn'>🔄 Resetar e Embaralhar Sorteio</button>
   <div id='adminOutput' style='margin-top:12px;font-size:14px;text-align:left;display:none;background:#f9f9f9;padding:12px;border-radius:8px;border:1px solid #e0e0e0'></div>
 </div>
 </div>
@@ -77,7 +78,6 @@ body{background:#fff!important;padding:0}
 const SUPABASE_URL = "https://hbfhjifpkpnvaalknkog.supabase.co";
 const SUPABASE_ANON_KEY = "sb_publishable_9BfwYci1TDveP-pe8-Hqtw_xaNsJUMC";
 
-// Usamos dbClient para evitar conflito com 'var supabase' da CDN
 const dbClient = window.supabase ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY) : null;
 
 const sel = document.getElementById('name');
@@ -201,6 +201,77 @@ document.getElementById('adminLink').addEventListener('click', () => {
   p.style.display = p.style.display === 'block' ? 'none' : 'block';
 });
 
+// Auditar e Validar Sorteio (Sem resetar nada)
+document.getElementById('auditBtn').addEventListener('click', async () => {
+  if (!dbClient) return;
+  const u = prompt('Usuário de Administrador:');
+  if (!u) return;
+  const p = prompt('Senha de Administrador:');
+  if (!p) return;
+
+  try {
+    const { data, error } = await dbClient.rpc('admin_auditar_sorteio', {
+      p_usuario: u,
+      p_senha: p
+    });
+    if (error) throw error;
+    if (!data.success) {
+      alert(data.error || 'Credenciais inválidas.');
+      return;
+    }
+    const out = document.getElementById('adminOutput');
+    out.style.display = 'block';
+
+    const statusBadge = data.valido 
+      ? '<span style="color:#27ae60;font-weight:bold">✅ 100% VÁLIDO (SEM REPETIÇÕES)</span>'
+      : '<span style="color:#d63031;font-weight:bold">❌ ATENÇÃO: INCONSISTÊNCIA DETECTADA</span>';
+
+    out.innerHTML = `
+      <div style="border-bottom:1px solid #ddd;padding-bottom:8px;margin-bottom:8px">
+        <b>Resultado da Auditoria:</b> ${statusBadge}<br>
+        • Total de participantes: <b>${data.total}</b><br>
+        • Amigos únicos sorteados: <b>${data.unicos}</b> ${data.unicos === data.total ? '(Zero duplicidades)' : ''}<br>
+        • Tirou a si mesmo: <b>${data.proprios}</b> ${data.proprios === 0 ? '(Ninguém se tirou)' : ''}
+      </div>
+      <b>Pares do Sorteio:</b><br>
+      <div style="max-height:220px;overflow-y:auto;margin-top:6px;font-family:monospace;font-size:13px">
+        ${data.pares.map(p => `• <b>${p.de}</b> ➔ 🎁 <b>${p.para}</b> ${p.visualizou ? '<span style="color:#27ae60">(Já abriu)</span>' : '<span style="color:#888">(Pendente)</span>'}`).join('<br>')}
+      </div>
+    `;
+  } catch (e) {
+    alert('Erro ao auditar sorteio: ' + e.message);
+  }
+});
+
+// Ver status de quem já abriu
+document.getElementById('viewStatusBtn').addEventListener('click', async () => {
+  if (!dbClient) return;
+  const u = prompt('Usuário de Administrador:');
+  if (!u) return;
+  const p = prompt('Senha de Administrador:');
+  if (!p) return;
+
+  try {
+    const { data, error } = await dbClient.rpc('admin_listar_status', {
+      p_usuario: u,
+      p_senha: p
+    });
+    if (error) throw error;
+    if (!data.success) {
+      alert(data.error || 'Credenciais inválidas.');
+      return;
+    }
+    const out = document.getElementById('adminOutput');
+    out.style.display = 'block';
+    out.innerHTML = '<b>Status dos Participantes:</b><br>' + 
+      data.participantes.map(p => 
+        `• <b>${p.nome}</b>: ${p.visualizou ? '✅ Já visualizou (' + new Date(p.visualizado_em).toLocaleTimeString('pt-BR') + ')' : '⏳ Pendente'}`
+      ).join('<br>');
+  } catch (e) {
+    alert('Erro ao buscar status: ' + e.message);
+  }
+});
+
 // Reset / Novo Sorteio
 document.getElementById('resetBtn').addEventListener('click', async () => {
   if (!dbClient) return;
@@ -231,35 +302,6 @@ document.getElementById('resetBtn').addEventListener('click', async () => {
     }
   } catch (e) {
     alert('Erro ao executar operação: ' + e.message);
-  }
-});
-
-// Ver status de quem já abriu
-document.getElementById('viewStatusBtn').addEventListener('click', async () => {
-  if (!dbClient) return;
-  const u = prompt('Usuário de Administrador:');
-  if (!u) return;
-  const p = prompt('Senha de Administrador:');
-  if (!p) return;
-
-  try {
-    const { data, error } = await dbClient.rpc('admin_listar_status', {
-      p_usuario: u,
-      p_senha: p
-    });
-    if (error) throw error;
-    if (!data.success) {
-      alert(data.error || 'Credenciais inválidas.');
-      return;
-    }
-    const out = document.getElementById('adminOutput');
-    out.style.display = 'block';
-    out.innerHTML = '<b>Status dos Participantes:</b><br>' + 
-      data.participantes.map(p => 
-        `• <b>${p.nome}</b>: ${p.visualizou ? '✅ Já visualizou (' + new Date(p.visualizado_em).toLocaleTimeString('pt-BR') + ')' : '⏳ Pendente'}`
-      ).join('<br>');
-  } catch (e) {
-    alert('Erro ao buscar status: ' + e.message);
   }
 });
 
