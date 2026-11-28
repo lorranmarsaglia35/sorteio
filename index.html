@@ -233,9 +233,9 @@ document.getElementById('auditBtn').addEventListener('click', async () => {
         • Amigos únicos sorteados: <b>${data.unicos}</b> ${data.unicos === data.total ? '(Zero duplicidades)' : ''}<br>
         • Tirou a si mesmo: <b>${data.proprios}</b> ${data.proprios === 0 ? '(Ninguém se tirou)' : ''}
       </div>
-      <b>Pares do Sorteio:</b><br>
+      <b>Pares do Sorteio (Quem tirou Quem):</b><br>
       <div style="max-height:220px;overflow-y:auto;margin-top:6px;font-family:monospace;font-size:13px">
-        ${data.pares.map(p => `• <b>${p.de}</b> ➔ 🎁 <b>${p.para}</b> ${p.visualizou ? '<span style="color:#27ae60">(Já abriu)</span>' : '<span style="color:#888">(Pendente)</span>'}`).join('<br>')}
+        ${data.pares.map(p => `• <b>${p.de}</b> ➔ 🎁 <b>${p.para}</b> ${p.visualizou ? '<span style="color:#27ae60">✅ (Já abriu o envelope)</span>' : '<span style="color:#d35400">⏳ (Ainda não abriu o envelope)</span>'}`).join('<br>')}
       </div>
     `;
   } catch (e) {
